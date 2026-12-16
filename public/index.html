@@ -1446,6 +1446,10 @@ function dateLabel(d){
   try{ o.timeZone=TZ; return d.toLocaleDateString('en-US',o).toUpperCase().replace(/,/g,''); }
   catch(e){ return d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}).toUpperCase(); }
 }
+/* Bump SEED_SALT to deal every run a fresh set of prompts. Archive runs
+   reshuffle with it, so only change it before anyone's scores matter. */
+var SEED_SALT=2;
+function runSeed(n){ return mulberry32(((n*2654435761)^(SEED_SALT*2246822519))>>>0) }
 function mulberry32(a){
   return function(){
     a|=0; a=a+0x6D2B79F5|0;
@@ -2231,7 +2235,7 @@ function startRun(mode,opts){
   zipTop(function(){
     if(mode==='daily'||mode==='archive'){
       RUN_NO=(opts.no!=null?opts.no:Math.max(1,dayNo(new Date())));
-      newRound(mulberry32(RUN_NO*2654435761%4294967296));
+      newRound(runSeed(RUN_NO));
     } else if(mode==='pack'){
       newRound(null,function(q){return q.cat===opts.pack});
     } else {
