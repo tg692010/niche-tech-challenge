@@ -993,7 +993,26 @@ function initialsOf(txt){
   });
   return out;
 }
-var KEYC=new Map(), ABBC=new Map();
+/* words worth matching on their own: skip the ones that would match half
+   the bank */
+var STOPW={the:1,and:1,for:1,ftc:1,lib:1,libs:1,library:1,robotics:1,robot:1,
+  team:1,teams:1,inc:1,llc:1,high:1,school:1,wheel:1,wheels:1,drive:1,bot:1,bots:1};
+function wordsOf(txt){
+  var out=[];
+  variants(txt).forEach(function(v){
+    bs(v).replace(/\([^)]*\)/g,' ').split(/[^a-z0-9]+/).forEach(function(w){
+      if(w.length>=4&&!STOPW[w]&&out.indexOf(w)<0) out.push(w);
+    });
+  });
+  return out;
+}
+var KEYC=new Map(), ABBC=new Map(), WRDC=new Map();
+function wordsCached(a){
+  var v=WRDC.get(a);
+  if(!v){ var t=String(a).replace(/\([^)]*\)/g,'').trim().match(/^(\d+)\s*-\s*(.+)$/);
+    v=wordsOf(t?t[2]:a); WRDC.set(a,v) }
+  return v;
+}
 function keysCached(a){ var v=KEYC.get(a); if(!v){ v=keysFor(a); KEYC.set(a,v) } return v }
 function abbrCached(a){
   var v=ABBC.get(a);
@@ -1008,8 +1027,19 @@ function lev(a,b){
   for(i=1;i<=m;i++){cur[0]=i;for(j=1;j<=n;j++)cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));prev=cur.slice()}
   return prev[n];
 }
-/* exact wins outright; an abbreviation only if it points at one answer;
-   a near miss comes back as a suggestion to confirm */
+/* Exact first, then a one-character typo, then progressively looser passes:
+   an abbreviation, a leading fragment ("pedro" -> Pedro Pathing), finally a
+   whole word from inside the name. A loose pass only counts when it lands on
+   exactly one answer; if it hits several the player is asked to narrow it. */
+function uniqueHit(q,test){
+  var hits=[];
+  for(var i=0;i<q.answers.length;i++){
+    if(test(q.answers[i])){ hits.push(q.answers[i]); if(hits.length>5) break }
+  }
+  if(hits.length===1) return {item:hits[0],exact:false};
+  if(hits.length>1) return {ambiguous:hits};
+  return null;
+}
 function lookup(q,guess){
   var g=norm(guess); if(!g) return null;
   var exact=null,near=null;
@@ -1019,22 +1049,32 @@ function lookup(q,guess){
     for(var i=0;i<ks.length;i++){
       var k=ks[i];
       if(k===g){ exact={item:it,exact:true}; return }
-      if(!near && g.length>=5 && k.length>=5 && lev(g,k)===1) near={item:it,exact:false};
+      if(!near&&g.length>=5&&k.length>=5&&lev(g,k)===1) near={item:it,exact:false};
     }
   });
   if(exact) return exact;
+  if(near) return near;
+
+  var vague=null,r;
   if(g.length>=3){
-    var hits=[];
-    for(var n=0;n<q.answers.length;n++){
-      if(abbrCached(q.answers[n].a).indexOf(g)>=0){
-        hits.push(q.answers[n]);
-        if(hits.length>5) break;
-      }
-    }
-    if(hits.length===1) return {item:hits[0],exact:true,abbr:true};
-    if(hits.length>1) return {ambiguous:hits};
+    r=uniqueHit(q,function(a){ return abbrCached(a.a).indexOf(g)>=0 });
+    if(r&&r.item){ r.abbr=true; return r }
+    if(r) vague=vague||r;
   }
-  return near;
+  if(g.length>=4){
+    r=uniqueHit(q,function(a){
+      var ks=keysCached(a.a);
+      for(var i=0;i<ks.length;i++) if(ks[i].length>g.length&&ks[i].indexOf(g)===0) return true;
+      return false;
+    });
+    if(r&&r.item){ r.partial=true; return r }
+    if(r) vague=vague||r;
+
+    r=uniqueHit(q,function(a){ return wordsCached(a.a).indexOf(g)>=0 });
+    if(r&&r.item){ r.partial=true; return r }
+    if(r) vague=vague||r;
+  }
+  return vague;
 }
 
 /* ═════════════ state ═════════════ */
@@ -1641,7 +1681,7 @@ function closeSheets(){
 var EDITS={};
 function loadEdits(){ try{ EDITS=JSON.parse(localStorage.getItem('ntc-edits')||'{}') }catch(e){ EDITS={} } }
 function saveEdits(){ try{ localStorage.setItem('ntc-edits',JSON.stringify(EDITS)) }catch(e){} }
-function clearKeyCache(){ KEYC.clear(); ABBC.clear() }
+function clearKeyCache(){ KEYC.clear(); ABBC.clear(); WRDC.clear() }
 function applyEdits(){
   BANK.forEach(function(q){
     var e=EDITS[q.id]; if(!e) return;
