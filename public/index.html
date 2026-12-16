@@ -1392,10 +1392,32 @@ function timeUp(){
    The daily run is seeded from the date, so every player gets the same
    seven prompts, and the archive can rebuild any past day exactly. */
 var EPOCH=Date.UTC(2026,11,15);          /* run No. 1 */
-function dayNo(d){ return Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-EPOCH)/86400000)+1 }
-function dayFromNo(n){ return new Date(EPOCH+(n-1)*86400000) }
+/* The run turns over on Chicago time, not on each player's own clock, so
+   everyone worldwide is answering the same seven prompts at the same moment.
+   Intl handles CST/CDT, so this does not drift across daylight saving. */
+var TZ='America/Chicago', ROLL_H=23, ROLL_M=59;
+function zoned(d){
+  try{
+    var p={},f=new Intl.DateTimeFormat('en-US',{timeZone:TZ,year:'numeric',month:'2-digit',
+      day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+    f.formatToParts(d).forEach(function(x){ if(x.type!=='literal') p[x.type]=x.value });
+    return {y:+p.year,m:+p.month,d:+p.day,h:(+p.hour)%24,mi:+p.minute};
+  }catch(e){  /* no time-zone data: fall back to the player's own clock */
+    return {y:d.getFullYear(),m:d.getMonth()+1,d:d.getDate(),h:d.getHours(),mi:d.getMinutes()};
+  }
+}
+function dayNo(d){
+  var z=zoned(d||new Date());
+  var n=Math.floor((Date.UTC(z.y,z.m-1,z.d)-EPOCH)/86400000)+1;
+  /* the last minute of the day already belongs to the next run */
+  if(z.h>ROLL_H||(z.h===ROLL_H&&z.mi>=ROLL_M)) n++;
+  return n;
+}
+function dayFromNo(n){ return new Date(EPOCH+(n-1)*86400000+43200000) }   /* midday, so the date is stable */
 function dateLabel(d){
-  return d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}).toUpperCase();
+  var o={weekday:'short',day:'numeric',month:'short'};
+  try{ o.timeZone=TZ; return d.toLocaleDateString('en-US',o).toUpperCase().replace(/,/g,''); }
+  catch(e){ return d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}).toUpperCase(); }
 }
 function mulberry32(a){
   return function(){
