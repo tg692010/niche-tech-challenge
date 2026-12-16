@@ -966,7 +966,16 @@ function bs(s){return String(s).toLowerCase().replace(/’/g,"'").normalize('NFD
 function norm(s){return bs(s).replace(/\([^)]*\)/g,' ').replace(/&/g,' and ').replace(/[^a-z0-9]+/g,'')}
 function normAmp(s){return bs(s).replace(/\([^)]*\)/g,' ').replace(/&/g,' ').replace(/[^a-z0-9]+/g,'')}
 var TRAIL=/\s+(wheels?|rollers?|award|robotics)$/i;
-function variants(t){var v=[t],x=t;while(TRAIL.test(x)){x=x.replace(TRAIL,'').trim();if(x)v.push(x)}return v}
+var LEAD=/^(the|team|ftc)\s+/i;
+function variants(t){
+  var v=[t],x=t;
+  while(TRAIL.test(x)){ x=x.replace(TRAIL,'').trim(); if(x)v.push(x) }
+  /* a name that opens with an article is just as often said without it */
+  v.slice().forEach(function(p){
+    if(LEAD.test(p)){ var q=p.replace(LEAD,'').trim(); if(q&&v.indexOf(q)<0) v.push(q) }
+  });
+  return v;
+}
 function keysFor(ans){
   var out=[],raw=String(ans),np=raw.replace(/\([^)]*\)/g,'').trim(),pieces=[raw];
   var team=np.match(/^(\d+)\s*-\s*(.+)$/);
@@ -1057,6 +1066,10 @@ function lookup(q,guess){
   if(near) return near;
 
   var vague=null,r;
+  function startsAny(list){
+    for(var i=0;i<list.length;i++) if(list[i].length>g.length&&list[i].indexOf(g)===0) return true;
+    return false;
+  }
   if(g.length>=3){
     r=uniqueHit(q,function(a){ return abbrCached(a.a).indexOf(g)>=0 });
     if(r&&r.item){ r.abbr=true; return r }
@@ -1073,6 +1086,16 @@ function lookup(q,guess){
 
     r=uniqueHit(q,function(a){ return wordsCached(a.a).indexOf(g)>=0 });
     if(r&&r.item){ r.partial=true; return r }
+    if(r) vague=vague||r;
+
+    /* the start of any single word: "clue" -> The Clueless */
+    r=uniqueHit(q,function(a){ return startsAny(wordsCached(a.a)) });
+    if(r&&r.item){ r.partial=true; return r }
+    if(r) vague=vague||r;
+
+    /* the start of an abbreviation: "gnce" -> Galactic Narwhal Chicken Effect ... */
+    r=uniqueHit(q,function(a){ return startsAny(abbrCached(a.a)) });
+    if(r&&r.item){ r.abbr=true; return r }
     if(r) vague=vague||r;
   }
   return vague;
