@@ -471,33 +471,34 @@ html.nomotion .rvword.shaking,html.nomotion .quake{animation:none!important}
 </div></div>
 
 <style>
-.pvbox{display:flex;justify-content:center;align-items:flex-end;height:150px;margin-bottom:6px;
- background:radial-gradient(ellipse at 50% 85%,rgba(53,214,242,.1),transparent 65%)}
-#botpv{width:150px;filter:drop-shadow(0 7px 0 rgba(0,0,0,.6));animation:bob 3.4s ease-in-out infinite}
-.opts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+.pvbox{display:flex;justify-content:center;align-items:center;height:190px;margin-bottom:2px;
+ background:radial-gradient(ellipse at 50% 60%,rgba(53,214,242,.12),transparent 65%)}
+#botpv{height:180px;width:auto;filter:drop-shadow(0 8px 0 rgba(0,0,0,.6));animation:bob 3.4s ease-in-out infinite}
+.botname{text-align:center;font-family:'Press Start 2P';font-size:11px;color:var(--r5);
+ margin-bottom:16px;text-shadow:2px 2px 0 #000}
+.botgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:9px;margin-bottom:14px}
+.botopt{padding:10px 8px 8px;border:3px solid var(--line);background:rgba(7,13,26,.92);
+ display:flex;flex-direction:column;align-items:center;gap:7px;
+ box-shadow:0 0 0 2px rgba(0,0,0,.6),0 8px 18px rgba(0,0,0,.7)}
+.botopt:hover{border-color:var(--r2)}
+.botopt.on{border-color:var(--r5);background:rgba(255,210,63,.1)}
+.botopt svg{height:84px;width:auto;display:block}
+.botopt span{font-family:'Press Start 2P';font-size:7px;color:var(--dim);letter-spacing:.5px}
+.botopt.on span{color:var(--r5)}
 .opt{display:flex;align-items:center;gap:7px;padding:9px 12px;border:2px solid var(--line);
  background:rgba(7,13,26,.9);color:var(--steel);font-size:19px}
 .opt:hover{border-color:var(--r2)}
 .opt.on{border-color:var(--r5);color:var(--r5);background:rgba(255,210,63,.12)}
 .opt i{width:15px;height:15px;border:1px solid #000;display:block}
-#cNum{width:130px;font-family:'VT323';font-size:20px;padding:8px 10px;background:#070f1d;
- color:var(--r2);border:2px solid var(--line);outline:0}
 </style>
 <div class="sheet" id="custom"><div class="panel">
   <h2>&gt; YOUR ROBOT</h2>
-  <p class="hint">This is the bot that rappels down the venue. Changes save on this browser.</p>
-  <div class="pvbox"><svg id="botpv" viewBox="0 0 64 66" shape-rendering="crispEdges"></svg></div>
-  <h3>CHASSIS PAINT</h3><div class="opts" id="cPaint"></div>
-  <h3>LIGHTS</h3><div class="opts" id="cGlow"></div>
-  <h3>HARDWARE</h3><div class="opts" id="cTrim"></div>
-  <h3>DRIVE TRAIN</h3><div class="opts" id="cDrive"></div>
-  <h3>TOPPER</h3><div class="opts" id="cTop"></div>
-  <h3>TEAM NUMBER</h3>
-  <input id="cNum" maxlength="5" inputmode="numeric" placeholder="22045" spellcheck="false">
-  <p class="hint">Leave it blank for status lights instead.</p>
+  <p class="hint">Six real FTC robots, seen from above. Pick the one that rappels down the venue — it saves on this browser.</p>
+  <div class="pvbox"><svg id="botpv" shape-rendering="crispEdges"></svg></div>
+  <div class="botname" id="botname"></div>
+  <div class="botgrid" id="botgrid"></div>
   <button class="btn" id="custback">DONE</button>
   <button class="btn alt" id="custrand">SURPRISE ME</button>
-  <button class="btn alt" id="custreset">RESET</button>
 </div></div>
 
 <div class="sheet" id="howto"><div class="panel">
@@ -1903,142 +1904,61 @@ function applyQ(){
 }
 
 /* ═════════════ the robot ═════════════
-   Rendered from a config so it can be customised; the drive train and the
-   topper swap out, the paint is just three colours. */
-var PAINT=[['#1b2d4a','steel blue'],['#7a1020','deep red'],['#123a24','field green'],
-           ['#3a1a52','violet'],['#5a3708','bronze'],['#141414','matte black'],
-           ['#0d3b52','teal'],['#6b1947','magenta']];
-var GLOW=[['#35d6f2','cyan'],['#48dd86','green'],['#ffd23f','amber'],
-          ['#ff4d5e','red'],['#b07dff','violet'],['#ff8c32','orange'],['#eaf2ff','white']];
-var TRIM=[['#9db2cd','brushed'],['#eaf2ff','polished'],['#ffb000','anodised gold'],
-          ['#ff4d5e','anodised red'],['#35d6f2','anodised blue'],['#2a3a52','gunmetal']];
-var DRIVE=[['standard','Standard'],['mecanum','Mecanum'],['omni','Omni'],
-           ['swerve','Swerve'],['tank','Tank treads']];
-var TOP=[['antenna','Antenna'],['flag','Team flag'],['beacon','Beacon'],['arm','Scoring arm'],['none','Nothing']];
-var BOT={paint:0,glow:0,trim:0,drive:'standard',top:'antenna',num:''};
-function loadBot(){ try{var b=JSON.parse(localStorage.getItem('ntc-bot')||'null'); if(b){for(var k in b) if(BOT.hasOwnProperty(k)) BOT[k]=b[k]}}catch(e){} }
+   Six real FTC robots, photographed from above and knocked down to a 30px
+   grid. Each row is one character per pixel into that sprite's palette;
+   runs of the same colour merge into a single rect so the DOM stays small. */
+var SPRITES=[
+{n:"MIDNIGHT",w:24,h:25,p:["#070a10","#27385c","#5b6f8c","#3d63a3","#a8bcd6","#e8f0fb"],r:["...444444444444444444...","...000000000000000000...","...033333333333333330...","000011411111111114110000","000014441444444144410000","020044044400004440440020","000014441455554144410000","020011411455554114110020","000011111455554111110000","...011111455554111110...","...011111455554111110...","...011111400004111110...","000011111444444111110000","000011111111111111110000","020014444333333444410020","000014444333333444410000","020011111111111111110020","000011111111111111110000","...000000000000000000...","...000002222222200000...","...222222222222222222...","..22222222222222222222..","..22222222222222222222..","..4.4.4.4.4..4.4.4.4.4..","..22222222222222222222.."]},
+{n:"GOLDRUSH",w:24,h:25,p:["#101216","#35c44c","#3b4048","#e9af1e","#99a1ac","#f8d65c"],r:["...333333333333333333...","...000000000000000000...","...033333333333333330...","000023325222222523320000","000023355544445553320000","040023555544445555320040","000023355541145553320000","040023325211112523320040","000023322111111223320000","...023321101101123320...","...023321111111123320...","...023321111111123320...","000023322111111223320000","000023322211112223320000","040023322241142223320040","000023322222222223320000","040023322222222223320040","000022222222222222220000","...000000000000000000...","...000003333333300000...","...333333333333333333...","..33333333333333333333..","..33333333333333333333..","..5.5.5.5.5..5.5.5.5.5..","..33333333333333333333.."]},
+{n:"SLATE",w:24,h:25,p:["#0d1119","#6b7f9f","#495973","#273041","#aebdd1","#f2f6fc"],r:["...444444444444444444...","...000000005500000000...","...022222555555222220...","000022255555555552220000","000022255521125552220000","040022555211112555220040","000022552112211255220000","040025551123321155520040","000025551133331155520000","...025551123321155520...","...022552112211255220...","...022555211112555220...","000022255521125552220000","000022255555555552220000","040022333333333333220040","000022344444444443220000","040022333333333333220040","000022222222222222220000","...000000000000000000...","...000003333333300000...",".1113333333333333333111.",".1113333333333333333111.",".1113333333333333333111.",".1114.4.4.4..4.4.4.4111.","..33333333333333333333.."]},
+{n:"CYAN",w:24,h:25,p:["#0a0e14","#1cb4dd","#1d4152","#6adcf2","#eef3f8","#f2cd3c"],r:["...444444444444444444...","...000000000000000000...","...022222221122222220...","000024222111111222420000","000022421111111124220000","040022211122221112220040","000024211232232112420000","040022111220022111220040","000022111300003111220000","...024111220022111420...","...022411232232114220...","...022211122221112220...","000024221111111122420000","000022422111111224220000","040022242255552242220040","000024222255552222420000","040022422222222224220040","000022222222222222220000","...000000000000000000...","...000002222222200000...","...222222222222222222...","..22222222222222222222..","..22222222222222222222..","..3.3.3.3.3..3.3.3.3.3..","..22222222222222222222.."]},
+{n:"CARNIVAL",w:24,h:25,p:["#111318","#3ed155","#3f444c","#e5b926","#8b47c4","#99a0aa","#f6dd72"],r:["...333333333333333333...","...000000000000000000...","...033333333333333330...","000033222222222222330000","000033222221122222330000","050033222211112222330050","000033222111111222330000","050033221101101122330050","000033221111111122330000","...033221111111122330...","...033222111111222330...","...033222211112222330...","000033222221122222330000","000033222666666222330000","050033222664466222330050","000033222244442222330000","050033222444444222330050","000022222444444222220000","...000000444444000000...","...000003333333300000...","...333333333333333333...","..33333333333333333333..","..33333333333333333333..","..1.1.1.1.1..1.1.1.1.1..","..11311311311311311311.."]},
+{n:"CARBON",w:24,h:25,p:["#060709","#4a525e","#1a1e25","#e05d2d","#ff8a52","#848b96"],r:["...555555555555555555...","...000002222222200000...","...022222222222222220...","000022211111111112220000","000022111333333111220000","050021112444444211120050","000021112333333211120000","050021122222222221120050","000011122200002221110000","...011122200002221110...","...011122200002221110...","...021122222222221120...","000021112333333211120000","000021112444444211120000","050022111333333111220050","000022211111111112220000","050022222222222222220050","000022222222222222220000","...000000000000000000...","...000002222222200000...","...222222222222222222...","..22222222222222222222..","..22222222222222222222..","..5.5.5.5.5..5.5.5.5.5..","..12121212122121212121.."]},
+];
+var BOT={bot:0};
+function loadBot(){
+  try{ var b=JSON.parse(localStorage.getItem('ntc-bot')||'null');
+    if(b&&typeof b.bot==='number') BOT.bot=b.bot%SPRITES.length; }catch(e){}
+}
 function saveBot(){ try{localStorage.setItem('ntc-bot',JSON.stringify(BOT))}catch(e){} }
+function spriteOf(i){ return SPRITES[((i|0)%SPRITES.length+SPRITES.length)%SPRITES.length] }
 
-/* Seen from directly above, the way you watch it drop away from you. */
-var BOTUID=0;
-function botSVG(cfg){
-  var U='b'+(++BOTUID)+'_';          /* clip ids must be unique per render */
-  var body=PAINT[cfg.paint%PAINT.length][0],
-      eye =GLOW[cfg.glow%GLOW.length][0],
-      trim=TRIM[cfg.trim%TRIM.length][0],
-      o='<defs><clipPath id="'+U+'L"><rect x="2" y="9" width="9" height="16"/></clipPath>'
-       +'<clipPath id="'+U+'R"><rect x="53" y="9" width="9" height="16"/></clipPath>'
-       +'<clipPath id="'+U+'L2"><rect x="2" y="39" width="9" height="16"/></clipPath>'
-       +'<clipPath id="'+U+'R2"><rect x="53" y="39" width="9" height="16"/></clipPath></defs>';
-
-  /* corner index 0=FL 1=FR 2=RL 3=RR — mecanum rollers mirror on the
-     diagonals, which is the X configuration a real drivetrain uses */
-  function wheel(x,y,clip,corner){
-    var cx=x+4.5, cy=y+8;
-    var g='<rect x="'+x+'" y="'+y+'" width="9" height="16" rx="1.5" fill="#0b1322" stroke="#000" stroke-width="2"/>';
-    if(cfg.drive==='mecanum'){
-      var ang=(corner===0||corner===3)?45:-45;     /* FL & RR one way, FR & RL the other */
-      g+='<g clip-path="url(#'+clip+')"><g class="tread">';
-      for(var i=-4;i<7;i++)
-        g+='<rect x="'+(x-5)+'" y="'+(y+i*4.5)+'" width="19" height="2.2" fill="'+trim
-          +'" opacity=".8" transform="rotate('+ang+' '+cx+' '+(y+i*4.5+1.1)+')"/>';
-      g+='</g></g>';
-    } else if(cfg.drive==='omni'){
-      g+='<line x1="'+cx+'" y1="'+(y+1)+'" x2="'+cx+'" y2="'+(y+15)+'" stroke="'+trim+'" stroke-width="1" opacity=".45"/>';
-      g+='<g class="tread">';
-      for(var j=0;j<5;j++){
-        var ry=y+2.4+j*2.9, off=(j%2)?1.1:-1.1;
-        g+='<ellipse cx="'+(cx+off).toFixed(1)+'" cy="'+ry.toFixed(1)+'" rx="3.1" ry="1.25" fill="'+trim+'" opacity=".9"/>';
-      }
-      g+='</g>';
-    } else if(cfg.drive==='swerve'){
-      var rot=[14,-14,-9,9][corner];
-      g='<rect x="'+(x-0.5)+'" y="'+(y-0.5)+'" width="10" height="17" rx="2" fill="#0d1728" stroke="#000" stroke-width="2"/>'
-       +'<g transform="rotate('+rot+' '+cx+' '+cy+')">'
-       +'<rect x="'+(x+1.4)+'" y="'+(y+1.6)+'" width="6.2" height="12.8" rx="1.2" fill="#0b1322" stroke="'+trim+'" stroke-width="1"/>'
-       +'<g class="tread">';
-      for(var k=0;k<5;k++) g+='<rect x="'+(x+1.8)+'" y="'+(y+2.4+k*2.6)+'" width="5.4" height="1.4" fill="'+trim+'" opacity=".65"/>';
-      g+='</g></g>'
-       +'<circle cx="'+cx+'" cy="'+cy+'" r="3.1" fill="#101c30" stroke="'+trim+'" stroke-width="1.4"/>'
-       +'<circle cx="'+cx+'" cy="'+cy+'" r="1.1" fill="'+eye+'"/>';
-    } else {
-      g+='<g clip-path="url(#'+clip+')"><g class="tread">';
-      for(var m=-3;m<6;m++) g+='<rect x="'+(x+1)+'" y="'+(y+m*4)+'" width="7" height="2" fill="'+trim+'" opacity=".6"/>';
-      g+='</g></g>';
+function botSVG(idx){
+  var sp=spriteOf(idx), o='';
+  for(var y=0;y<sp.r.length;y++){
+    var row=sp.r[y], x=0;
+    while(x<row.length){
+      var c=row.charAt(x);
+      if(c==='.'){ x++; continue }
+      var run=1;
+      while(x+run<row.length&&row.charAt(x+run)===c) run++;
+      o+='<rect x="'+x+'" y="'+y+'" width="'+run+'" height="1" fill="'+sp.p[parseInt(c,16)]+'"/>';
+      x+=run;
     }
-    return g;
   }
-
-  if(cfg.drive==='tank'){
-    o+='<rect x="2" y="7" width="10" height="50" rx="4" fill="#0b1322" stroke="#000" stroke-width="2"/>'
-      +'<rect x="52" y="7" width="10" height="50" rx="4" fill="#0b1322" stroke="#000" stroke-width="2"/>'
-      +'<g class="tread" fill="'+trim+'" opacity=".55">';
-    for(var t=0;t<14;t++) o+='<rect x="3" y="'+(8+t*4)+'" width="8" height="2"/><rect x="53" y="'+(8+t*4)+'" width="8" height="2"/>';
-    o+='</g>';
-  } else {
-    o+=wheel(2,9,U+'L',0)+wheel(53,9,U+'R',1)
-      +wheel(2,39,U+'L2',2)+wheel(53,39,U+'R2',3);
-  }
-
-  /* chassis plate */
-  o+='<rect x="11" y="5" width="42" height="54" rx="2" fill="'+body+'" stroke="#000" stroke-width="2"/>'
-    +'<rect x="14" y="8" width="36" height="48" fill="none" stroke="'+trim+'" stroke-width="1.5" opacity=".5"/>'
-    /* intake across the front */
-    +'<rect x="13" y="59" width="38" height="4" rx="2" fill="#0b1322" stroke="#000" stroke-width="1.5"/>'
-    +'<g class="tread" fill="'+trim+'" opacity=".7">';
-  for(var n=0;n<7;n++) o+='<rect x="'+(15+n*5)+'" y="60" width="3" height="2"/>';
-  o+='</g>'
-    /* status lights down both flanks */
-    +'<g class="eye"><rect x="15" y="12" width="3" height="9" fill="'+eye+'"/>'
-    +'<rect x="46" y="12" width="3" height="9" fill="'+eye+'"/>'
-    +'<rect x="15" y="43" width="3" height="9" fill="'+eye+'"/>'
-    +'<rect x="46" y="43" width="3" height="9" fill="'+eye+'"/></g>';
-
-  /* topper, as you would see it looking straight down */
-  if(cfg.top==='antenna')
-    o+='<rect x="30" y="44" width="4" height="4" fill="'+trim+'"/>'
-      +'<circle class="lt" cx="32" cy="46" r="1.6" fill="'+eye+'"/>';
-  else if(cfg.top==='flag')
-    o+='<rect class="wv" x="33" y="40" width="14" height="9" fill="'+eye+'" opacity=".9"/>'
-      +'<rect x="31" y="40" width="2" height="9" fill="'+trim+'"/>';
-  else if(cfg.top==='beacon')
-    o+='<circle class="lt" cx="32" cy="46" r="5" fill="'+eye+'" opacity=".55"/>'
-      +'<circle cx="32" cy="46" r="2.5" fill="'+eye+'"/>';
-  else if(cfg.top==='arm')
-    o+='<rect x="29" y="46" width="6" height="16" rx="1" fill="'+trim+'"/>'
-      +'<rect x="27" y="60" width="10" height="4" rx="1" fill="'+eye+'"/>';
-
-  /* number on the top plate, then the tether hub dead centre */
-  if(cfg.num)
-    o+='<text x="32" y="37" fill="'+trim+'" font-size="8" font-family="VT323,monospace"'
-      +' text-anchor="middle" textLength="26" lengthAdjust="spacingAndGlyphs">'
-      +String(cfg.num).replace(/[^0-9]/g,'').slice(0,5)+'</text>';
-  o+='<circle cx="32" cy="24" r="6" fill="#07101f" stroke="'+trim+'" stroke-width="2"/>'
-    +'<circle cx="32" cy="24" r="2.4" fill="'+trim+'"/>';
   return o;
 }
-function drawBot(){
-  var el=$('botsvg'); if(el) el.innerHTML=botSVG(BOT);
-  var pv=$('botpv'); if(pv) pv.innerHTML=botSVG(BOT);
+function paintSprite(el,idx){
+  if(!el) return;
+  var sp=spriteOf(idx);
+  el.setAttribute('viewBox','0 0 '+sp.w+' '+sp.h);
+  el.innerHTML=botSVG(idx);
 }
+function drawBot(){ paintSprite($('botsvg'),BOT.bot); paintSprite($('botpv'),BOT.bot); }
+
 function drawCustom(){
-  function row(id,list,cur,pick,swatch){
-    var h='';
-    list.forEach(function(it,i){
-      var val=swatch?i:it[0], on=(cur===val);
-      h+='<button class="opt'+(on?' on':'')+'" data-k="'+id+'" data-v="'+val+'">'
-        +(swatch?'<i style="background:'+it[0]+'"></i>':'')
-        +'<span>'+(swatch?it[1]:it[1])+'</span></button>';
-    });
-    return h;
-  }
-  $('cPaint').innerHTML=row('paint',PAINT,BOT.paint,1,true);
-  $('cGlow').innerHTML =row('glow',GLOW,BOT.glow,1,true);
-  $('cTrim').innerHTML =row('trim',TRIM,BOT.trim,1,true);
-  $('cDrive').innerHTML=row('drive',DRIVE,BOT.drive);
-  $('cTop').innerHTML  =row('top',TOP,BOT.top);
-  $('cNum').value=BOT.num||'';
-  drawBot();
+  var g=$('botgrid'); g.innerHTML='';
+  SPRITES.forEach(function(sp,i){
+    var b=document.createElement('button');
+    b.className='botopt'+(i===BOT.bot?' on':'');
+    b.innerHTML='<svg viewBox="0 0 '+sp.w+' '+sp.h+'" shape-rendering="crispEdges">'
+      +botSVG(i)+'</svg><span>'+esc(sp.n)+'</span>';
+    b.onclick=function(){ BOT.bot=i; saveBot(); drawCustom(); };
+    g.appendChild(b);
+  });
+  paintSprite($('botpv'),BOT.bot);
+  $('botname').textContent=spriteOf(BOT.bot).n;
+  paintSprite($('botsvg'),BOT.bot);
 }
 
 /* ═════════════ stats ═════════════ */
@@ -2165,25 +2085,10 @@ $('motionb').onclick=function(){
 };
 $('custback').onclick=function(){ drawFront(); sheet('intro') };
 $('custrand').onclick=function(){
-  BOT.paint=(Math.random()*PAINT.length)|0; BOT.glow=(Math.random()*GLOW.length)|0;
-  BOT.trim=(Math.random()*TRIM.length)|0;
-  BOT.drive=DRIVE[(Math.random()*DRIVE.length)|0][0];
-  BOT.top=TOP[(Math.random()*TOP.length)|0][0];
-  saveBot(); drawCustom();
+  var n=BOT.bot;
+  while(SPRITES.length>1&&n===BOT.bot) n=(Math.random()*SPRITES.length)|0;
+  BOT.bot=n; saveBot(); drawCustom();
 };
-$('custreset').onclick=function(){
-  BOT={paint:0,glow:0,trim:0,drive:'standard',top:'antenna',num:''}; saveBot(); drawCustom();
-};
-$('cNum').addEventListener('input',function(){
-  this.value=this.value.replace(/[^0-9]/g,'').slice(0,5);
-  BOT.num=this.value; saveBot(); drawBot();
-});
-document.addEventListener('click',function(e){
-  var b=e.target.closest&&e.target.closest('.opt'); if(!b) return;
-  var k=b.dataset.k,v=b.dataset.v;
-  BOT[k]=(k==='paint'||k==='glow'||k==='trim')?+v:v;
-  saveBot(); drawCustom();
-});
 $('ladderb').onclick=function(){ sheet('howto') };
 $('howback').onclick=function(){ drawFront(); sheet('intro') };
 $('again').onclick=function(){
