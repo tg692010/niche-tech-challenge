@@ -184,6 +184,7 @@ body.revealing .hud,body.revealing .promptwrap,body.revealing .dock{opacity:0;po
   <div class="rvword" id="rvword"></div>
   <div class="rvtier" id="rvtier"></div>
   <div class="rvdepth" id="rvdepth"></div>
+  <button class="rvnext" id="rvnext" hidden>NEXT PROMPT ▸</button>
 </div>
 </div>
 
@@ -227,6 +228,14 @@ body.inmenu .dock,body.inmenu .promptwrap{display:none}
 @keyframes critpulse{0%,100%{box-shadow:0 0 0 3px rgba(0,0,0,.6),0 0 22px var(--red)}
  50%{box-shadow:0 0 0 3px rgba(0,0,0,.6),0 0 4px rgba(255,77,94,.3)}}
 #ans.crit{border-color:var(--red);animation:critpulse .4s steps(1) infinite}
+.rvnext{pointer-events:auto;margin-top:22px;font-family:'Press Start 2P';font-size:12px;
+ padding:15px 22px;background:var(--rc,var(--r2));color:#06101f;border:3px solid #000;
+ box-shadow:0 6px 0 rgba(0,0,0,.6),0 0 0 3px rgba(0,0,0,.5),0 0 26px var(--rc,var(--r2));
+ animation:nxin .3s cubic-bezier(.2,1.6,.4,1)}
+.rvnext:hover{filter:brightness(1.12)}
+.rvnext:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.6),0 0 0 3px rgba(0,0,0,.5)}
+@keyframes nxin{from{opacity:0;transform:translateY(10px) scale(.94)}to{opacity:1;transform:none}}
+html.nomotion .rvnext{animation:none}
 .rvtier::after,.rvdepth::after{content:'_';opacity:.6;animation:blinklight .7s steps(1) infinite}
 .rvtier.done::after,.rvdepth.done::after{content:''}
 body.inmenu .meter{opacity:0}
@@ -1222,11 +1231,24 @@ function revealSeq(item,t,after){
           typeOut(rd,VENUES[Math.min(VENUES.length-1,
             Math.round(progress(score)*(VENUES.length-1)))].name+'   \u00b7   '+score+' PTS',slow?0:11,
             function(){
-              setTimeout(function(){
+              /* the round waits here: you move on when you are ready */
+              var btn=$('rvnext'), last=(qi>=picks.length-1);
+              btn.textContent=last?'SEE RESULTS \u25b8':'NEXT PROMPT \u25b8';
+              btn.hidden=false;
+              try{btn.focus()}catch(e){}
+              function go(){
+                if(btn.hidden) return;
+                btn.hidden=true; btn.onclick=null;
+                document.removeEventListener('keydown',key,true);
                 rv.classList.remove('on'); document.body.classList.remove('revealing');
                 ra.className='rvword'; ra.style.color='';
                 if(after)after();
-              },slow?200:560);
+              }
+              function key(e){
+                if(e.key==='Enter'||e.key===' '||e.key==='Spacebar'){ e.preventDefault(); go(); }
+              }
+              btn.onclick=go;
+              document.addEventListener('keydown',key,true);
             });
         });
       },slow?0:1000);                      /* a second after it settles */
@@ -1475,6 +1497,7 @@ function drawCurve(arr,you){
 var RUNLABEL={daily:'DAILY RUN',free:'FREE PLAY',pack:'THEMED PACK',archive:'ARCHIVE'};
 function finish(){
   $('reveal').classList.remove('on'); document.body.classList.remove('revealing');
+  $('rvnext').hidden=true;
   $('pcard').hidden=true;$('dock').hidden=true;
   var how=recordRun(score);
   $('runlabel').textContent=(MODE_RUN==='pack'?RUN_PACK+' PACK':RUNLABEL[MODE_RUN])
