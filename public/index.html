@@ -940,14 +940,19 @@ function buildBank(txt){
     var q={id:id,q:(row[ix.question]||'').trim(),
            d:ix.description>=0?(row[ix.description]||'').trim():'',
            cat:ix.category>=0?(row[ix.category]||'').trim():'',
-           tiers:{},counts:{},answers:[],n:0};
+           tiers:{},counts:{},answers:[],n:0,numbered:false};
     TIERS.forEach(function(t){
       var cell=ti[t.k]>=0?(row[ti[t.k]]||''):'';
       var list=cell.split('||').map(function(s){return s.trim()}).filter(Boolean);
       q.tiers[t.k]=list; q.counts[t.k]=list.length; q.n+=list.length;
       list.forEach(function(a){ q.answers.push({a:a,t:t.k}) });
     });
-    if(q.q && q.n) out.push(q);
+    if(q.q && q.n){
+      var numbered=0;
+      for(var z=0;z<q.answers.length;z++) if(/^\d+\s*-\s*\S/.test(q.answers[z].a)) numbered++;
+      q.numbered = numbered > q.answers.length/2;    /* team question */
+      out.push(q);
+    }
   }
   if(!out.length) throw new Error('no usable questions');
   return {bank:out,bad:0};
@@ -979,7 +984,9 @@ function variants(t){
 function keysFor(ans){
   var out=[],raw=String(ans),np=raw.replace(/\([^)]*\)/g,'').trim(),pieces=[raw];
   var team=np.match(/^(\d+)\s*-\s*(.+)$/);
-  if(team){out.push(norm(team[1]));pieces.push(team[2]);out.push(norm(team[1]+team[2]))}else pieces.push(np);
+  /* the number alone is deliberately not a key: team questions want the
+     name. "11260 Up-A-Creek" still works, because that includes it. */
+  if(team){pieces.push(team[2]);out.push(norm(team[1]+team[2]))}else pieces.push(np);
   np.split('/').forEach(function(p){if(p.trim())pieces.push(p.trim())});
   var m=raw.match(/\(([^)]*)\)/g);
   if(m)m.forEach(function(x){var i=x.slice(1,-1).replace(/^or\s+/i,'').trim();if(i&&!/^\d{4}/.test(i))pieces.push(i)});
@@ -1052,6 +1059,7 @@ function uniqueHit(q,test){
 }
 function lookup(q,guess){
   var g=norm(guess); if(!g) return null;
+  if(q.numbered&&/^\d+$/.test(g)) return {needName:true};
   var exact=null,near=null;
   q.answers.forEach(function(it){
     if(exact) return;
@@ -1355,7 +1363,7 @@ function lastChance(){
   var q=picks[qi], w=raw.split(/\s+/), tries=[raw], i;
   for(i=w.length-1;i>0;i--) tries.push(w.slice(0,i).join(' '));
   for(i=0;i<w.length;i++) if(w[i].length>2) tries.push(w[i]);
-  function fresh(h){ return h&&h.item&&!log.some(function(e){return e.qi===qi&&e.answer===h.item.a}) }
+  function fresh(h){ return h&&h.item&&!h.needName&&!log.some(function(e){return e.qi===qi&&e.answer===h.item.a}) }
   for(i=0;i<tries.length;i++){ var hit=lookup(q,tries[i]); if(fresh(hit)) return hit; }
   /* still typing when the clock died: a long-enough prefix of a real
      answer counts, shortest matching answer first */
@@ -1473,6 +1481,10 @@ function send(){
   if(!hit){
     if(misses.indexOf(raw)<0)misses.push(raw);
     reject('"'+raw+'" isn’t on the list. try again.');
+    return;
+  }
+  if(hit.needName){
+    reject('team numbers don\u2019t count \u2014 name the team.');
     return;
   }
   if(hit.ambiguous){
